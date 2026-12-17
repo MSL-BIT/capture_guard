@@ -10,7 +10,7 @@ Pod::Spec.new do |s|
 Blocks screenshots and shows a custom placeholder in them.
                        DESC
   s.homepage         = 'https://github.com/MSL-BIT/capture_guard'
-  s.license          = { :file => '../LICENSE' }
+  s.license          = { :type => 'MIT', :file => '../LICENSE' }
   s.author           = 'capture_guard'
   s.source           = { :path => '.' }
   s.source_files = 'capture_guard/Sources/capture_guard/**/*'

@@ -89,3 +89,7 @@ await CaptureGuard.disable();
 dart run pigeon --input pigeon/messages.dart # after changing the native API
 flutter test
 ```
+
+## License
+
+[MIT](LICENSE)
