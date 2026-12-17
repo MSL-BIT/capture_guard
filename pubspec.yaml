@@ -1,6 +1,6 @@
 name: capture_guard
 description: Blocks screenshots and screen recordings. On iOS, captures show a custom widget instead.
-version: 0.0.1
+version: 0.0.2
 repository: https://github.com/MSL-BIT/capture_guard
 publish_to: none
 

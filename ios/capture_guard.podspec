@@ -4,7 +4,7 @@
 #
 Pod::Spec.new do |s|
   s.name             = 'capture_guard'
-  s.version          = '0.0.1'
+  s.version          = '0.0.2'
   s.summary          = 'Blocks screenshots and shows a custom placeholder in them.'
   s.description      = <<-DESC
 Blocks screenshots and shows a custom placeholder in them.
