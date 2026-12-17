@@ -14,10 +14,14 @@ dependencies:
   capture_guard:
     git:
       url: https://github.com/MSL-BIT/capture_guard.git
-      ref: v0.0.2
+      ref: v0.0.3
 ```
 
 Requires Flutter 3.44, iOS 15 and Android 7 (API 24) or newer.
+
+On Android, the versions of the Android Gradle Plugin (AGP) and Kotlin come from
+your app. Tested with AGP 8.11.1 and Kotlin 2.2.20, and with AGP 9.3.1, with and
+without built-in Kotlin.
 
 ## Usage
 

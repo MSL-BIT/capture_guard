@@ -1,3 +1,8 @@
+## 0.0.3
+
+* Android: fix the build in apps that use Android Gradle Plugin 8. The plugin no
+  longer brings its own versions of AGP and Kotlin.
+
 ## 0.0.2
 
 * Add the MIT license. No code changes.

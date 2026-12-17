@@ -1,18 +1,8 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
+
 group = "dev.captureguard.capture_guard"
 version = "1.0-SNAPSHOT"
-
-buildscript {
-    val kotlinVersion = "2.4.20"
-    repositories {
-        google()
-        mavenCentral()
-    }
-
-    dependencies {
-        classpath("com.android.tools.build:gradle:9.3.1")
-        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlinVersion")
-    }
-}
 
 allprojects {
     repositories {
@@ -21,8 +11,19 @@ allprojects {
     }
 }
 
+// The versions of the Android and Kotlin Gradle plugins come from the host app.
+// Do not pin them here: a second copy of AGP breaks the build.
 plugins {
     id("com.android.library")
+}
+
+// AGP 9 compiles Kotlin by itself and then rejects the Kotlin plugin. Older
+// versions, or AGP 9 with built-in Kotlin turned off, need the plugin.
+val hasBuiltInKotlin =
+    androidComponents.pluginVersion.major >= 9 &&
+        providers.gradleProperty("android.builtInKotlin").orNull?.toBoolean() != false
+if (!hasBuiltInKotlin) {
+    apply(plugin = "org.jetbrains.kotlin.android")
 }
 
 android {
@@ -35,19 +36,14 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    sourceSets {
-        getByName("main") {
-            java.srcDirs("src/main/kotlin")
-        }
-    }
-
     defaultConfig {
         minSdk = 24
     }
 }
 
-kotlin {
+// Set on the tasks, since this works with and without built-in Kotlin.
+tasks.withType<KotlinJvmCompile>().configureEach {
     compilerOptions {
-        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+        jvmTarget = JvmTarget.JVM_17
     }
 }
