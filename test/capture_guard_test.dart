@@ -13,16 +13,20 @@ const blue = Color(0xFF0000FF);
 class FakeApi extends Fake implements CaptureGuardHostApi {
   final calls = <String>[];
   Uint8List? png;
+  Uint8List? appSwitcherPng;
+  int? appSwitcherColor;
   String? message;
   PlatformException? error;
 
   @override
   Future<void> enable(
     int backgroundColor,
+    int? appSwitcherColor,
     bool coverWhenInactive,
     String? message,
   ) async {
     this.message = message;
+    this.appSwitcherColor = appSwitcherColor;
     calls.add('enable ${backgroundColor.toRadixString(16)} $coverWhenInactive');
     if (error case final error?) throw error;
   }
@@ -31,6 +35,15 @@ class FakeApi extends Fake implements CaptureGuardHostApi {
   Future<void> setPlaceholder(Uint8List? png, double pixelRatio) async {
     calls.add('placeholder ${png == null ? 'none' : 'image'}');
     this.png = png;
+  }
+
+  @override
+  Future<void> setAppSwitcherPlaceholder(
+    Uint8List? png,
+    double pixelRatio,
+  ) async {
+    calls.add('switcher ${png == null ? 'none' : 'image'}');
+    appSwitcherPng = png;
   }
 
   @override
@@ -68,12 +81,54 @@ void main() {
         placeholder: const ColoredBox(color: red, child: SizedBox.expand()),
       );
       expect(CaptureGuard.isEnabled, isTrue);
-      expect(api.calls, ['enable ff000000 true', 'placeholder image']);
+      expect(api.calls, [
+        'enable ff000000 true',
+        'placeholder image',
+        'switcher image',
+      ]);
       expect(await decode(api.png!), (tester.view.physicalSize, red));
 
       await CaptureGuard.disable();
       expect(CaptureGuard.isEnabled, isFalse);
       expect(api.calls.last, 'disable');
+    });
+  }, variant: ios);
+
+  testWidgets('shows the placeholder in the app switcher by default', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      await CaptureGuard.enable(
+        placeholder: const ColoredBox(color: red, child: SizedBox.expand()),
+      );
+      expect(api.appSwitcherColor, isNull);
+      expect(api.appSwitcherPng, same(api.png));
+    });
+  }, variant: ios);
+
+  testWidgets('can show something else in the app switcher', (tester) async {
+    await tester.runAsync(() async {
+      await CaptureGuard.enable(
+        placeholder: const ColoredBox(color: red, child: SizedBox.expand()),
+        appSwitcherPlaceholder: const SizedBox(),
+        appSwitcherBackgroundColor: blue,
+      );
+      expect(api.appSwitcherColor, blue.toARGB32());
+      expect((await decode(api.png!)).$2, red);
+      expect((await decode(api.appSwitcherPng!)).$2, blue);
+    });
+  }, variant: ios);
+
+  testWidgets('works with an app switcher placeholder only', (tester) async {
+    await tester.runAsync(() async {
+      await CaptureGuard.enable(
+        appSwitcherPlaceholder: const ColoredBox(
+          color: blue,
+          child: SizedBox.expand(),
+        ),
+      );
+      expect(api.png, isNull);
+      expect((await decode(api.appSwitcherPng!)).$2, blue);
     });
   }, variant: ios);
 
@@ -178,7 +233,11 @@ void main() {
 
     await tester.pumpWidget(scope());
     await tester.pumpAndSettle();
-    expect(api.calls, ['enable ff000000 true', 'placeholder none']);
+    expect(api.calls, [
+      'enable ff000000 true',
+      'placeholder none',
+      'switcher none',
+    ]);
 
     await tester.pumpWidget(scope(enabled: false));
     await tester.pumpAndSettle();
@@ -204,8 +263,10 @@ void main() {
     expect(api.calls, [
       'enable ff0000ff true',
       'placeholder none',
+      'switcher none',
       'enable ffff0000 true',
       'placeholder none',
+      'switcher none',
     ]);
     expect(CaptureGuard.isEnabled, isTrue);
   }, variant: ios);
@@ -229,6 +290,7 @@ void main() {
       tester.view.physicalSize = const Size(600, 300);
       await Future<void>.delayed(const Duration(seconds: 1));
       expect((await decode(api.png!)).$1, const Size(600, 300));
+      expect((await decode(api.appSwitcherPng!)).$1, const Size(600, 300));
       await CaptureGuard.disable();
     });
   }, variant: ios);

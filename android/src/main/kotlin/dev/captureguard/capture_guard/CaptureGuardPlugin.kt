@@ -1,6 +1,8 @@
 package dev.captureguard.capture_guard
 
 import android.app.Activity
+import android.app.ActivityManager
+import android.app.ActivityManager.TaskDescription
 import android.app.AlertDialog
 import android.content.res.Configuration
 import android.os.Build
@@ -27,6 +29,7 @@ class CaptureGuardPlugin :
     private var ownsFlag = false
 
     private var message: String? = null
+    private var appSwitcherColor: Int? = null
 
     /** An `Activity.ScreenCaptureCallback`, which older versions do not know. */
     private var captureCallback: Any? = null
@@ -40,22 +43,68 @@ class CaptureGuardPlugin :
         CaptureGuardHostApi.setUp(binding.binaryMessenger, null)
     }
 
-    override fun enable(backgroundColor: Long, coverWhenInactive: Boolean, message: String?) {
+    override fun enable(
+        backgroundColor: Long,
+        appSwitcherColor: Long?,
+        coverWhenInactive: Boolean,
+        message: String?,
+    ) {
         val activity = activity ?: throw FlutterError("no_view", "There is no activity to protect.")
         enabled = true
         this.message = message
         secure(activity)
+        setAppSwitcherColor(activity, appSwitcherColor?.toInt())
         updateCaptureCallback()
     }
 
     override fun setPlaceholder(png: ByteArray?, pixelRatio: Double) = Unit
 
+    override fun setAppSwitcherPlaceholder(png: ByteArray?, pixelRatio: Double) = Unit
+
     override fun disable() {
         enabled = false
         if (ownsFlag) activity?.window?.clearFlags(FLAG_SECURE)
         ownsFlag = false
+        activity?.let { setAppSwitcherColor(it, null) }
         message = null
         updateCaptureCallback()
+    }
+
+    /**
+     * Sets the color that the recent apps show in place of the app's content.
+     *
+     * If [color] is null, the color of the app's theme is used again.
+     */
+    private fun setAppSwitcherColor(activity: Activity, color: Int?) {
+        if (color == appSwitcherColor) return
+        appSwitcherColor = color
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val background = color ?: activity.themeBackgroundColor() ?: return
+        // Setting a description replaces the label and color set by Flutter.
+        val current =
+            activity
+                .getSystemService(ActivityManager::class.java)
+                .appTasks
+                .firstOrNull { it.taskInfo.taskId == activity.taskId }
+                ?.taskInfo
+                ?.taskDescription
+        activity.setTaskDescription(
+            TaskDescription
+                .Builder()
+                .setLabel(current?.label)
+                .setPrimaryColor(current?.primaryColor ?: 0)
+                .setBackgroundColor(background)
+                .build(),
+        )
+    }
+
+    private fun Activity.themeBackgroundColor(): Int? {
+        val attributes = obtainStyledAttributes(intArrayOf(android.R.attr.colorBackground))
+        try {
+            return if (attributes.hasValue(0)) attributes.getColor(0, 0) else null
+        } finally {
+            attributes.recycle()
+        }
     }
 
     /** Listens for screenshots for as long as there is a message to show. */
@@ -107,7 +156,12 @@ class CaptureGuardPlugin :
     override fun onAttachedToActivity(binding: ActivityPluginBinding) {
         activity = binding.activity
         // A recreated activity has a new window without the flag.
-        if (enabled) secure(binding.activity)
+        if (enabled) {
+            secure(binding.activity)
+            val color = appSwitcherColor
+            appSwitcherColor = null
+            setAppSwitcherColor(binding.activity, color)
+        }
         updateCaptureCallback()
     }
 

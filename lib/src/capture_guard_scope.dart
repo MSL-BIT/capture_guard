@@ -7,16 +7,18 @@ import 'capture_guard.dart';
 /// The whole app is protected, not just [child]. This includes routes pushed
 /// on top, because the screen below them stays mounted.
 ///
-/// The parameters are those of [CaptureGuard.enable]. The [placeholder] can use
-/// the theme, text direction and localizations available at this widget. It is
-/// rendered again if those localizations change, or if it is replaced by a
-/// widget with another type or key.
+/// The parameters are those of [CaptureGuard.enable]. The placeholders can
+/// use the theme, text direction and localizations available at this widget.
+/// They are rendered again if those localizations change, or if one is replaced
+/// by a widget with another type or key.
 class CaptureGuardScope extends StatefulWidget {
   const CaptureGuardScope({
     super.key,
     this.enabled = true,
     this.placeholder,
     this.backgroundColor = const Color(0xFF000000),
+    this.appSwitcherPlaceholder,
+    this.appSwitcherBackgroundColor,
     this.coverWhenInactive = true,
     this.androidMessage,
     this.onError,
@@ -32,7 +34,15 @@ class CaptureGuardScope extends StatefulWidget {
   /// Painted behind [placeholder].
   final Color backgroundColor;
 
-  /// Whether to show the placeholder in the iOS app switcher too.
+  /// What the iOS app switcher shows. Defaults to [placeholder].
+  final Widget? appSwitcherPlaceholder;
+
+  /// Painted behind [appSwitcherPlaceholder]. Defaults to [backgroundColor].
+  ///
+  /// On Android 13 or newer, this is the color of the app in the app switcher.
+  final Color? appSwitcherBackgroundColor;
+
+  /// Whether to hide the app's content in the iOS app switcher too.
   final bool coverWhenInactive;
 
   /// Shown in a dialog after a screenshot attempt on Android 14 or newer.
@@ -65,9 +75,15 @@ class _CaptureGuardScopeState extends State<CaptureGuardScope> {
     super.didUpdateWidget(oldWidget);
     if (widget.enabled != oldWidget.enabled ||
         widget.backgroundColor != oldWidget.backgroundColor ||
+        widget.appSwitcherBackgroundColor !=
+            oldWidget.appSwitcherBackgroundColor ||
         widget.coverWhenInactive != oldWidget.coverWhenInactive ||
         widget.androidMessage != oldWidget.androidMessage ||
-        !_isSame(widget.placeholder, oldWidget.placeholder)) {
+        !_isSame(widget.placeholder, oldWidget.placeholder) ||
+        !_isSame(
+          widget.appSwitcherPlaceholder,
+          oldWidget.appSwitcherPlaceholder,
+        )) {
       _update();
     }
   }
@@ -81,6 +97,8 @@ class _CaptureGuardScopeState extends State<CaptureGuardScope> {
             placeholder: widget.placeholder,
             context: context,
             backgroundColor: widget.backgroundColor,
+            appSwitcherPlaceholder: widget.appSwitcherPlaceholder,
+            appSwitcherBackgroundColor: widget.appSwitcherBackgroundColor,
             coverWhenInactive: widget.coverWhenInactive,
             androidMessage: widget.androidMessage,
           )

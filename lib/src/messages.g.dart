@@ -74,11 +74,15 @@ class CaptureGuardHostApi {
 
   /// Starts blocking captures. Calling it again updates the options.
   ///
+  /// [appSwitcherColor] fills the app switcher. If null, iOS uses
+  /// [backgroundColor] and Android keeps the color of the app's theme.
+  ///
   /// [message] is shown after a screenshot attempt (Android 14+ only).
   ///
   /// Throws if the protection could not be put in place.
   Future<void> enable(
     int backgroundColor,
+    int? appSwitcherColor,
     bool coverWhenInactive,
     String? message,
   ) async {
@@ -90,7 +94,7 @@ class CaptureGuardHostApi {
       binaryMessenger: pigeonVar_binaryMessenger,
     );
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[backgroundColor, coverWhenInactive, message],
+      <Object?>[backgroundColor, appSwitcherColor, coverWhenInactive, message],
     );
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
@@ -120,7 +124,30 @@ class CaptureGuardHostApi {
     );
   }
 
-  /// Stops blocking captures and drops the placeholder.
+  /// Sets the image shown in the app switcher (iOS only), or removes it.
+  Future<void> setAppSwitcherPlaceholder(
+    Uint8List? png,
+    double pixelRatio,
+  ) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.capture_guard.CaptureGuardHostApi.setAppSwitcherPlaceholder$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[png, pixelRatio],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+  }
+
+  /// Stops blocking captures and drops the placeholders.
   Future<void> disable() async {
     final pigeonVar_channelName =
         'dev.flutter.pigeon.capture_guard.CaptureGuardHostApi.disable$pigeonVar_messageChannelSuffix';

@@ -99,13 +99,18 @@ class MessagesPigeonCodec: FlutterStandardMessageCodec, @unchecked Sendable {
 protocol CaptureGuardHostApi {
   /// Starts blocking captures. Calling it again updates the options.
   ///
+  /// [appSwitcherColor] fills the app switcher. If null, iOS uses
+  /// [backgroundColor] and Android keeps the color of the app's theme.
+  ///
   /// [message] is shown after a screenshot attempt (Android 14+ only).
   ///
   /// Throws if the protection could not be put in place.
-  func enable(backgroundColor: Int64, coverWhenInactive: Bool, message: String?) throws
+  func enable(backgroundColor: Int64, appSwitcherColor: Int64?, coverWhenInactive: Bool, message: String?) throws
   /// Sets the image shown in captures (iOS only), or removes it.
   func setPlaceholder(png: FlutterStandardTypedData?, pixelRatio: Double) throws
-  /// Stops blocking captures and drops the placeholder.
+  /// Sets the image shown in the app switcher (iOS only), or removes it.
+  func setAppSwitcherPlaceholder(png: FlutterStandardTypedData?, pixelRatio: Double) throws
+  /// Stops blocking captures and drops the placeholders.
   func disable() throws
 }
 
@@ -117,6 +122,9 @@ class CaptureGuardHostApiSetup {
     let channelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
     /// Starts blocking captures. Calling it again updates the options.
     ///
+    /// [appSwitcherColor] fills the app switcher. If null, iOS uses
+    /// [backgroundColor] and Android keeps the color of the app's theme.
+    ///
     /// [message] is shown after a screenshot attempt (Android 14+ only).
     ///
     /// Throws if the protection could not be put in place.
@@ -125,10 +133,11 @@ class CaptureGuardHostApiSetup {
       enableChannel.setMessageHandler { message, reply in
         let args = message as! [Any?]
         let backgroundColorArg = args[0] as! Int64
-        let coverWhenInactiveArg = args[1] as! Bool
-        let messageArg: String? = nilOrValue(args[2])
+        let appSwitcherColorArg: Int64? = nilOrValue(args[1])
+        let coverWhenInactiveArg = args[2] as! Bool
+        let messageArg: String? = nilOrValue(args[3])
         do {
-          try api.enable(backgroundColor: backgroundColorArg, coverWhenInactive: coverWhenInactiveArg, message: messageArg)
+          try api.enable(backgroundColor: backgroundColorArg, appSwitcherColor: appSwitcherColorArg, coverWhenInactive: coverWhenInactiveArg, message: messageArg)
           reply(wrapResult(nil))
         } catch {
           reply(wrapError(error))
@@ -154,7 +163,24 @@ class CaptureGuardHostApiSetup {
     } else {
       setPlaceholderChannel.setMessageHandler(nil)
     }
-    /// Stops blocking captures and drops the placeholder.
+    /// Sets the image shown in the app switcher (iOS only), or removes it.
+    let setAppSwitcherPlaceholderChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.capture_guard.CaptureGuardHostApi.setAppSwitcherPlaceholder\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      setAppSwitcherPlaceholderChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let pngArg: FlutterStandardTypedData? = nilOrValue(args[0])
+        let pixelRatioArg = args[1] as! Double
+        do {
+          try api.setAppSwitcherPlaceholder(png: pngArg, pixelRatio: pixelRatioArg)
+          reply(wrapResult(nil))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      setAppSwitcherPlaceholderChannel.setMessageHandler(nil)
+    }
+    /// Stops blocking captures and drops the placeholders.
     let disableChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.capture_guard.CaptureGuardHostApi.disable\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
     if let api = api {
       disableChannel.setMessageHandler { _, reply in

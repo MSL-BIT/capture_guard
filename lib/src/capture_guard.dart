@@ -43,9 +43,13 @@ abstract final class CaptureGuard {
   /// [backgroundColor] is painted behind the placeholder, or shown alone if
   /// there is none.
   ///
-  /// If [coverWhenInactive] is true, iOS also shows the placeholder while the
-  /// app is inactive, which hides the app's content in the app switcher.
-  /// Android always hides it.
+  /// If [coverWhenInactive] is true, iOS also hides the app's content while the
+  /// app is inactive, most notably in the app switcher. It then shows
+  /// [appSwitcherPlaceholder] on [appSwitcherBackgroundColor], which default to
+  /// [placeholder] and [backgroundColor].
+  ///
+  /// Android always hides the content in the app switcher. It cannot show a
+  /// widget there, only [appSwitcherBackgroundColor], on Android 13 or newer.
   ///
   /// [androidMessage] is shown in a dialog after the user took a screenshot on
   /// Android 14 or newer. It is not part of the captured image.
@@ -56,6 +60,8 @@ abstract final class CaptureGuard {
     Widget? placeholder,
     BuildContext? context,
     Color backgroundColor = const Color(0xFF000000),
+    Widget? appSwitcherPlaceholder,
+    Color? appSwitcherBackgroundColor,
     bool coverWhenInactive = true,
     String? androidMessage,
   }) {
@@ -63,6 +69,8 @@ abstract final class CaptureGuard {
       placeholder: placeholder,
       context: context,
       backgroundColor: backgroundColor,
+      appSwitcherPlaceholder: appSwitcherPlaceholder,
+      appSwitcherBackgroundColor: appSwitcherBackgroundColor,
       coverWhenInactive: coverWhenInactive,
       androidMessage: androidMessage,
     );
@@ -87,6 +95,8 @@ class GuardRequest {
     required this.content,
     required this.view,
     required this.backgroundColor,
+    required this.appSwitcherContent,
+    required this.appSwitcherBackgroundColor,
     required this.coverWhenInactive,
     required this.androidMessage,
   });
@@ -95,25 +105,42 @@ class GuardRequest {
     required Widget? placeholder,
     required BuildContext? context,
     required Color backgroundColor,
+    required Widget? appSwitcherPlaceholder,
+    required Color? appSwitcherBackgroundColor,
     required bool coverWhenInactive,
     required String? androidMessage,
-  }) => GuardRequest._(
-    content: placeholder == null
+  }) {
+    Widget? wrap(Widget? child, Color color) => child == null
         ? null
-        : wrapPlaceholder(
-            placeholder,
-            context: context,
-            backgroundColor: backgroundColor,
-          ),
-    view: context == null ? null : View.maybeOf(context),
-    backgroundColor: backgroundColor,
-    coverWhenInactive: coverWhenInactive,
-    androidMessage: androidMessage,
-  );
+        : wrapPlaceholder(child, context: context, backgroundColor: color);
 
+    final content = wrap(placeholder, backgroundColor);
+    return GuardRequest._(
+      content: content,
+      // Share the content if it is the same, so that it is rendered only once.
+      appSwitcherContent:
+          appSwitcherPlaceholder == null && appSwitcherBackgroundColor == null
+          ? content
+          : wrap(
+              appSwitcherPlaceholder ?? placeholder,
+              appSwitcherBackgroundColor ?? backgroundColor,
+            ),
+      appSwitcherBackgroundColor: appSwitcherBackgroundColor,
+      view: context == null ? null : View.maybeOf(context),
+      backgroundColor: backgroundColor,
+      coverWhenInactive: coverWhenInactive,
+      androidMessage: androidMessage,
+    );
+  }
+
+  /// What captures show.
   final Widget? content;
+
+  /// What the app switcher shows; identical to [content] if it is the same.
+  final Widget? appSwitcherContent;
   final ui.FlutterView? view;
   final Color backgroundColor;
+  final Color? appSwitcherBackgroundColor;
   final bool coverWhenInactive;
   final String? androidMessage;
 }
@@ -186,6 +213,7 @@ class GuardController with WidgetsBindingObserver {
       // Protect first: rendering the placeholder may take a moment.
       await _api.enable(
         request.backgroundColor.toARGB32(),
+        request.appSwitcherBackgroundColor?.toARGB32(),
         request.coverWhenInactive,
         request.androidMessage,
       );
@@ -193,27 +221,49 @@ class GuardController with WidgetsBindingObserver {
       throw CaptureGuardException(e.code, e.message);
     }
     _applied = request;
-    await _updatePlaceholder(request);
+    await _updatePlaceholders(request);
   }
 
-  Future<void> _updatePlaceholder(GuardRequest request) async {
+  Future<void> _updatePlaceholders(GuardRequest request) async {
     if (!_usesPlaceholder) return;
-    final content = request.content;
-    if (content == null) {
-      await _api.setPlaceholder(null, 1);
-      return;
-    }
-    final view = _viewFor(request);
-    _renderedFor = _environmentOf(view);
+    _renderedFor = _environmentOf(_viewFor(request));
+
+    final placeholder = await _render(
+      request,
+      request.content,
+      request.backgroundColor,
+    );
+    // Skip it if another request is about to be applied anyway.
+    if (_requests.lastOrNull != request) return;
+    await _api.setPlaceholder(placeholder?.png, placeholder?.pixelRatio ?? 1);
+
+    final appSwitcher = identical(request.appSwitcherContent, request.content)
+        ? placeholder
+        : await _render(
+            request,
+            request.appSwitcherContent,
+            request.appSwitcherBackgroundColor ?? request.backgroundColor,
+          );
+    if (_requests.lastOrNull != request) return;
+    await _api.setAppSwitcherPlaceholder(
+      appSwitcher?.png,
+      appSwitcher?.pixelRatio ?? 1,
+    );
+  }
+
+  /// Returns null if there is nothing to render or if it failed.
+  Future<RenderedPlaceholder?> _render(
+    GuardRequest request,
+    Widget? content,
+    Color backgroundColor,
+  ) async {
+    if (content == null) return null;
     try {
-      final image = await renderPlaceholder(
+      return await renderPlaceholder(
         child: content,
-        view: view,
-        backgroundColor: request.backgroundColor,
+        view: _viewFor(request),
+        backgroundColor: backgroundColor,
       );
-      // Skip it if another request is about to be applied anyway.
-      if (_requests.lastOrNull != request) return;
-      await _api.setPlaceholder(image.png, image.pixelRatio);
     } catch (error, stack) {
       // The app is still protected, only with a plain background.
       FlutterError.reportError(
@@ -221,9 +271,10 @@ class GuardController with WidgetsBindingObserver {
           exception: error,
           stack: stack,
           library: 'capture_guard',
-          context: ErrorDescription('while rendering the placeholder'),
+          context: ErrorDescription('while rendering a placeholder'),
         ),
       );
+      return null;
     }
   }
 
@@ -249,9 +300,9 @@ class GuardController with WidgetsBindingObserver {
       unawaited(
         _enqueue(() async {
           final request = _requests.lastOrNull;
-          if (request?.content == null) return;
-          if (_environmentOf(_viewFor(request!)) == _renderedFor) return;
-          await _updatePlaceholder(request);
+          if (request == null) return;
+          if (_environmentOf(_viewFor(request)) == _renderedFor) return;
+          await _updatePlaceholders(request);
         }),
       );
     });

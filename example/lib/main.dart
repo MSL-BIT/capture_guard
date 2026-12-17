@@ -34,6 +34,8 @@ class _HomePageState extends State<HomePage> {
     enabled: _protected,
     placeholder: const CapturePlaceholder(),
     backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+    appSwitcherPlaceholder: const Center(child: FlutterLogo(size: 120)),
+    appSwitcherBackgroundColor: Theme.of(context).colorScheme.surface,
     androidMessage: 'Screenshots are disabled to keep your data safe.',
     onError: (error) => setState(() => _error = '$error'),
     child: Scaffold(

@@ -17,14 +17,25 @@ import 'package:pigeon/pigeon.dart';
 abstract class CaptureGuardHostApi {
   /// Starts blocking captures. Calling it again updates the options.
   ///
+  /// [appSwitcherColor] fills the app switcher. If null, iOS uses
+  /// [backgroundColor] and Android keeps the color of the app's theme.
+  ///
   /// [message] is shown after a screenshot attempt (Android 14+ only).
   ///
   /// Throws if the protection could not be put in place.
-  void enable(int backgroundColor, bool coverWhenInactive, String? message);
+  void enable(
+    int backgroundColor,
+    int? appSwitcherColor,
+    bool coverWhenInactive,
+    String? message,
+  );
 
   /// Sets the image shown in captures (iOS only), or removes it.
   void setPlaceholder(Uint8List? png, double pixelRatio);
 
-  /// Stops blocking captures and drops the placeholder.
+  /// Sets the image shown in the app switcher (iOS only), or removes it.
+  void setAppSwitcherPlaceholder(Uint8List? png, double pixelRatio);
+
+  /// Stops blocking captures and drops the placeholders.
   void disable();
 }

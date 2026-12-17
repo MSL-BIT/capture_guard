@@ -103,10 +103,31 @@ struct RunnerTests {
     #expect(parent.subviews.count { $0 is SecureContainerView } == 1)
   }
 
+  @Test func keepsBothPlaceholdersApart() throws {
+    let plugin = CaptureGuardPlugin(registrar: nil)
+    let png = { (color: UIColor) in
+      FlutterStandardTypedData(
+        bytes: UIGraphicsImageRenderer(size: CGSize(width: 2, height: 2)).pngData {
+          color.setFill()
+          $0.fill(CGRect(x: 0, y: 0, width: 2, height: 2))
+        })
+    }
+    try plugin.setPlaceholder(png: png(.red), pixelRatio: 1)
+    #expect(plugin.cover.image == nil)
+    try plugin.setAppSwitcherPlaceholder(png: png(.blue), pixelRatio: 2)
+    #expect(plugin.placeholder.image?.scale == 1)
+    #expect(plugin.cover.image?.scale == 2)
+
+    try plugin.disable()
+    #expect(plugin.placeholder.image == nil)
+    #expect(plugin.cover.image == nil)
+  }
+
   @Test func failsWithoutView() {
     let plugin = CaptureGuardPlugin(registrar: nil)
     #expect(throws: PigeonError.self) {
-      try plugin.enable(backgroundColor: 0, coverWhenInactive: true, message: nil)
+      try plugin.enable(
+        backgroundColor: 0, appSwitcherColor: nil, coverWhenInactive: true, message: nil)
     }
   }
 }

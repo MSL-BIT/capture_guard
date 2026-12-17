@@ -7,6 +7,18 @@ a Flutter widget of your choice instead.
 |---|---|
 | ![](doc/ios_unprotected.png) | ![](doc/ios_protected.png) |
 
+## Installation
+
+```yaml
+dependencies:
+  capture_guard:
+    git:
+      url: https://github.com/MSL-BIT/capture_guard.git
+      ref: v0.0.1
+```
+
+Requires Flutter 3.44, iOS 15 and Android 7 (API 24) or newer.
+
 ## Usage
 
 Protect the app while a screen is mounted:
@@ -15,6 +27,8 @@ Protect the app while a screen is mounted:
 CaptureGuardScope(
   placeholder: const MyCapturePlaceholder(), // iOS: any widget
   androidMessage: 'Screenshots are disabled.', // Android 14+
+  appSwitcherPlaceholder: const Center(child: MyLogo()), // iOS
+  appSwitcherBackgroundColor: Colors.white, // iOS and Android 13+
   child: const AccountPage(),
 )
 ```
@@ -39,18 +53,22 @@ await CaptureGuard.disable();
 |---|---|---|
 | Screenshot | Shows the placeholder | Black, or refused by the system, depending on version and manufacturer |
 | Screen recording | Shows the placeholder | Black |
-| App switcher | Shows the placeholder | Black or blank |
+| App switcher | Shows `appSwitcherPlaceholder` | Shows `appSwitcherBackgroundColor` (Android 13+), below the app icon added by the system |
 | Message to the user | – | `androidMessage` in a dialog, Android 14+ |
 
-## The placeholder
+## The placeholders
 
-- It is rendered once to a still image, and again when the screen size or
+- `placeholder` is for captures, `appSwitcherPlaceholder` for the app switcher.
+  Without the second one, the app switcher shows the first. It also covers the
+  app while it is inactive for other reasons, such as Control Center or a
+  system dialog. `coverWhenInactive: false` turns this off.
+- They are rendered once to still images, and again when the screen size or
   brightness changes. Animations and interaction do not work.
-- Images are awaited for up to 5 seconds. Until it is ready, captures show
-  `backgroundColor`.
-- With a context, it can use inherited themes, text direction and localizations.
+- Images are awaited for up to 5 seconds. Until a placeholder is ready, its
+  background color is shown.
+- With a context, they can use inherited themes, text direction and localizations.
   Other inherited widgets, such as providers, are not available. Pass values in.
-- To replace the placeholder of a mounted `CaptureGuardScope`, give the new one
+- To replace a placeholder of a mounted `CaptureGuardScope`, give the new one
   another `key`.
 
 ## Limits

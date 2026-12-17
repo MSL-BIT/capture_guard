@@ -61,14 +61,19 @@ interface CaptureGuardHostApi {
   /**
    * Starts blocking captures. Calling it again updates the options.
    *
+   * [appSwitcherColor] fills the app switcher. If null, iOS uses
+   * [backgroundColor] and Android keeps the color of the app's theme.
+   *
    * [message] is shown after a screenshot attempt (Android 14+ only).
    *
    * Throws if the protection could not be put in place.
    */
-  fun enable(backgroundColor: Long, coverWhenInactive: Boolean, message: String?)
+  fun enable(backgroundColor: Long, appSwitcherColor: Long?, coverWhenInactive: Boolean, message: String?)
   /** Sets the image shown in captures (iOS only), or removes it. */
   fun setPlaceholder(png: ByteArray?, pixelRatio: Double)
-  /** Stops blocking captures and drops the placeholder. */
+  /** Sets the image shown in the app switcher (iOS only), or removes it. */
+  fun setAppSwitcherPlaceholder(png: ByteArray?, pixelRatio: Double)
+  /** Stops blocking captures and drops the placeholders. */
   fun disable()
 
   companion object {
@@ -86,10 +91,11 @@ interface CaptureGuardHostApi {
           channel.setMessageHandler { message, reply ->
             val args = message as List<Any?>
             val backgroundColorArg = args[0] as Long
-            val coverWhenInactiveArg = args[1] as Boolean
-            val messageArg = args[2] as String?
+            val appSwitcherColorArg = args[1] as Long?
+            val coverWhenInactiveArg = args[2] as Boolean
+            val messageArg = args[3] as String?
             val wrapped: List<Any?> = try {
-              api.enable(backgroundColorArg, coverWhenInactiveArg, messageArg)
+              api.enable(backgroundColorArg, appSwitcherColorArg, coverWhenInactiveArg, messageArg)
               listOf(null)
             } catch (exception: Throwable) {
               MessagesPigeonUtils.wrapError(exception)
@@ -109,6 +115,25 @@ interface CaptureGuardHostApi {
             val pixelRatioArg = args[1] as Double
             val wrapped: List<Any?> = try {
               api.setPlaceholder(pngArg, pixelRatioArg)
+              listOf(null)
+            } catch (exception: Throwable) {
+              MessagesPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.capture_guard.CaptureGuardHostApi.setAppSwitcherPlaceholder$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val pngArg = args[0] as ByteArray?
+            val pixelRatioArg = args[1] as Double
+            val wrapped: List<Any?> = try {
+              api.setAppSwitcherPlaceholder(pngArg, pixelRatioArg)
               listOf(null)
             } catch (exception: Throwable) {
               MessagesPigeonUtils.wrapError(exception)

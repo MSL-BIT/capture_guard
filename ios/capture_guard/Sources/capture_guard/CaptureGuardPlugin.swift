@@ -3,9 +3,10 @@ import UIKit
 
 public class CaptureGuardPlugin: NSObject, FlutterPlugin, CaptureGuardHostApi {
   private weak var registrar: FlutterPluginRegistrar?
-  private let placeholder = PlaceholderView()
+  /// Shown in captures.
+  let placeholder = PlaceholderView()
   /// Shown on top of everything while the app is inactive.
-  private let cover = PlaceholderView()
+  let cover = PlaceholderView()
   private(set) var container: SecureContainerView?
   private weak var protectedView: UIView?
   private let sentinel = WindowSentinel()
@@ -31,22 +32,25 @@ public class CaptureGuardPlugin: NSObject, FlutterPlugin, CaptureGuardHostApi {
 
   // MARK: - CaptureGuardHostApi
 
-  func enable(backgroundColor: Int64, coverWhenInactive: Bool, message: String?) throws {
+  func enable(
+    backgroundColor: Int64, appSwitcherColor: Int64?, coverWhenInactive: Bool, message: String?
+  ) throws {
     guard let view = registrar?.viewController?.viewIfLoaded else {
       throw PigeonError(
         code: "no_view", message: "The Flutter view is not loaded yet.", details: nil)
     }
     try protect(view)
-    let color = UIColor(argb: backgroundColor)
-    placeholder.backgroundColor = color
-    cover.backgroundColor = color
+    placeholder.backgroundColor = UIColor(argb: backgroundColor)
+    cover.backgroundColor = UIColor(argb: appSwitcherColor ?? backgroundColor)
     self.coverWhenInactive = coverWhenInactive
   }
 
   func setPlaceholder(png: FlutterStandardTypedData?, pixelRatio: Double) throws {
-    let image = png.flatMap { UIImage(data: $0.data, scale: pixelRatio) }
-    placeholder.image = image
-    cover.image = image
+    placeholder.image = png.flatMap { UIImage(data: $0.data, scale: pixelRatio) }
+  }
+
+  func setAppSwitcherPlaceholder(png: FlutterStandardTypedData?, pixelRatio: Double) throws {
+    cover.image = png.flatMap { UIImage(data: $0.data, scale: pixelRatio) }
   }
 
   func disable() throws {
@@ -56,7 +60,8 @@ public class CaptureGuardPlugin: NSObject, FlutterPlugin, CaptureGuardHostApi {
     sentinel.removeFromSuperview()
     cover.removeFromSuperview()
     coverWhenInactive = false
-    try setPlaceholder(png: nil, pixelRatio: 1)
+    placeholder.image = nil
+    cover.image = nil
   }
 
   // MARK: - Protection
