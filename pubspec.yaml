@@ -1,8 +1,16 @@
 name: capture_guard
 description: Blocks screenshots and screen recordings. On iOS, captures show a custom widget instead.
-version: 0.0.3
+version: 1.0.0
 repository: https://github.com/MSL-BIT/capture_guard
-publish_to: none
+issue_tracker: https://github.com/MSL-BIT/capture_guard/issues
+topics:
+  - screenshot
+  - screen-recording
+  - security
+  - privacy
+screenshots:
+  - description: An iOS screenshot of a protected app shows a placeholder.
+    path: doc/ios_protected.png
 
 environment:
   sdk: ^3.12.0
@@ -11,6 +19,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  meta: ^1.15.0
 
 dev_dependencies:
   flutter_test:

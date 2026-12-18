@@ -9,12 +9,8 @@ a Flutter widget of your choice instead.
 
 ## Installation
 
-```yaml
-dependencies:
-  capture_guard:
-    git:
-      url: https://github.com/MSL-BIT/capture_guard.git
-      ref: v0.0.3
+```bash
+flutter pub add capture_guard
 ```
 
 Requires Flutter 3.44, iOS 15 and Android 7 (API 24) or newer.

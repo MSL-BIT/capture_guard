@@ -1,3 +1,7 @@
+## 1.0.0
+
+* First release on pub.dev. No changes to the API or behavior since 0.0.3.
+
 ## 0.0.3
 
 * Android: fix the build in apps that use Android Gradle Plugin 8. The plugin no
